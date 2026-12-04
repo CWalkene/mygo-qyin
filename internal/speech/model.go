@@ -14,7 +14,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+
+	"lilt/internal/network"
 )
+
+var speechHTTP = &http.Client{Transport: network.DefaultTransport()}
 
 // A file of the model, at its path in the model's directory.
 type modelFile struct {
@@ -211,7 +215,7 @@ func get(ctx context.Context, url string, out *os.File, h hash.Hash, have, size 
 	if have > 0 {
 		req.Header.Set("Range", "bytes="+strconv.FormatInt(have, 10)+"-")
 	}
-	res, err := http.DefaultClient.Do(req)
+	res, err := speechHTTP.Do(req)
 	if err != nil {
 		return err
 	}
