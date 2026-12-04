@@ -89,6 +89,7 @@ type Cache struct {
 	pruneActive  bool
 	pruneAgain   bool
 	pruneKeep    string
+	pruneDone    chan struct{}
 	pruneMu      sync.Mutex
 }
 
@@ -606,10 +607,31 @@ func (c *Cache) Clear() {
 	if c == nil {
 		return
 	}
+	c.mu.Lock()
+	c.pendingBytes = 0
+	c.pruneAgain = false
+	done := c.pruneDone
+	c.mu.Unlock()
+	if done != nil {
+		<-done
+	}
 	c.pruneMu.Lock()
 	defer c.pruneMu.Unlock()
 	for _, f := range c.items() {
 		c.remove(f)
+	}
+}
+
+// Wait blocks until any active background prune finishes.
+func (c *Cache) Wait() {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	done := c.pruneDone
+	c.mu.Unlock()
+	if done != nil {
+		<-done
 	}
 }
 
@@ -767,6 +789,8 @@ func (c *Cache) schedulePrune(keep string, added int64) {
 	c.pendingBytes = 0
 	c.lastPrune = now
 	target := c.pruneKeep
+	done := make(chan struct{})
+	c.pruneDone = done
 	c.mu.Unlock()
 	go func() {
 		for {
@@ -774,6 +798,8 @@ func (c *Cache) schedulePrune(keep string, added int64) {
 			c.mu.Lock()
 			if !c.pruneAgain {
 				c.pruneActive = false
+				c.pruneDone = nil
+				close(done)
 				c.mu.Unlock()
 				return
 			}
