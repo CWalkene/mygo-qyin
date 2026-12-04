@@ -320,15 +320,15 @@ func Sized(pic string, n int) string {
 	}
 	// Fast scan for (T00[12])R\d+x\d+M000 without regex overhead.
 	var out strings.Builder
-	pos := 0
+	scan, copied := 0, 0
 	for {
-		idx := strings.Index(s[pos:], "T00")
+		idx := strings.Index(s[scan:], "T00")
 		if idx < 0 {
 			break
 		}
-		i := pos + idx
+		i := scan + idx
 		if i+5 >= len(s) || (s[i+3] != '1' && s[i+3] != '2') || s[i+4] != 'R' {
-			pos = i + 3
+			scan = i + 3
 			continue
 		}
 		j := i + 5
@@ -337,7 +337,7 @@ func Sized(pic string, n int) string {
 			j++
 		}
 		if j == d1 || j >= len(s) || s[j] != 'x' {
-			pos = i + 4
+			scan = i + 4
 			continue
 		}
 		j++
@@ -346,27 +346,25 @@ func Sized(pic string, n int) string {
 			j++
 		}
 		if j == d2 || j+4 > len(s) || s[j:j+4] != "M000" {
-			pos = i + 4
+			scan = i + 4
 			continue
 		}
 		end := j + 4
 		if s[i+4:end] == want {
-			pos = end
+			scan = end
 			continue
 		}
 		if out.Len() == 0 {
 			out.Grow(len(s) + 8)
-			out.WriteString(s[:i+4])
-		} else {
-			out.WriteString(s[pos : i+4])
 		}
+		out.WriteString(s[copied : i+4])
 		out.WriteString(want)
-		pos = end
+		scan, copied = end, end
 	}
 	if out.Len() == 0 {
 		return s
 	}
-	out.WriteString(s[pos:])
+	out.WriteString(s[copied:])
 	return out.String()
 }
 func albumCover(mid string) string {
