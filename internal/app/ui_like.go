@@ -479,9 +479,15 @@ func (a *app) likeButtonWithFans(c *ui.Context, tr *qqmusic.Track, size float32,
 		a.askProgramLikes([]int64{tr.ProgramID})
 	}
 	liked := a.isLiked(tr)
+	likedColor := radixRed(a.pal.dark, 9)
+	if len(surface) > 0 && surface[0] == mediaSurface {
+		// Keep Now Playing's artwork layer strictly monochrome white so every
+		// control harmonizes with any cover, while chrome surfaces stay red.
+		likedColor = white
+	}
 	icon, label := iconHeart, "喜欢"
 	if liked {
-		icon, color, label = iconHeartFill, radixRed(a.pal.dark, 9), "取消喜欢"
+		icon, color, label = iconHeartFill, likedColor, "取消喜欢"
 	}
 	// The burst goes on a wrapper, which the heart's pop does not scale.
 	wrap := ui.Box(c).Center()
@@ -517,7 +523,7 @@ func (a *app) likeButtonWithFans(c *ui.Context, tr *qqmusic.Track, size float32,
 		a.toggleLike(tr)
 	}
 	if !burst.IsZero() {
-		start, accent := *burst, radixRed(a.pal.dark, 9)
+		start, accent := *burst, likedColor.Alpha(1)
 		wrap.DrawOver(func(p *ui.Painter, r ui.Rect) {
 			if fans {
 				r.W = buttonWidth
