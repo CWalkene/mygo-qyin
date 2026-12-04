@@ -178,9 +178,10 @@ func startTaskbarLyricsMonitor(deliver func(taskbarLyricsPositions)) func() {
 		for {
 			started := time.Now()
 			p, err := readTaskbarLyricsPositionsWith(&session)
-			if err != nil || time.Since(started) > 2*time.Second {
+			timedOut := time.Since(started) > 2*time.Second
+			if err != nil || timedOut {
 				p = taskbarLyricsPositions{}
-				if err != nil {
+				if timedOut {
 					session.close()
 				}
 			}
@@ -226,6 +227,7 @@ func readTaskbarLyricsPositions() (taskbarLyricsPositions, error) {
 func readTaskbarLyricsPositionsWith(session *taskbarUIASession) (taskbarLyricsPositions, error) {
 	root, _, _ := taskbarProcFindWindowW.Call(uintptr(unsafe.Pointer(taskbarUTF16ShellTrayWnd)), 0)
 	if root == 0 {
+		session.close()
 		return taskbarLyricsPositions{}, fmt.Errorf("Explorer taskbar unavailable")
 	}
 	visible, _, _ := taskbarProcIsWindowVisible.Call(root)
@@ -270,6 +272,7 @@ func readTaskbarLyricsPositionsWith(session *taskbarUIASession) (taskbarLyricsPo
 	}
 	occupied, err := session.occupiedBounds(root, rect)
 	if err != nil {
+		session.close()
 		return taskbarLyricsPositions{}, err
 	}
 	height := min(int(client.bottom), 42*int(dpi)/96)
