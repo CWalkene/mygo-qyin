@@ -211,20 +211,25 @@ const backdropFrame = time.Second / 30
 // backdropFade is how long another song's backdrop takes to fade in.
 const backdropFade = 700 * time.Millisecond
 
+// backdropFlowMaxDim caps the offscreen canvas resolution for the animated flow
+// shader, which samples a 96x96 blurred cover and needs no full-4K shading.
+const backdropFlowMaxDim = 640
+
 // backdropCache is the backdrop as last painted, and where the fog's
 // drift and its pulse are.
 type backdropCache struct {
-	canvas *ui.Canvas
-	before *ui.Canvas // the song before's, fading out over it
-	fadeAt time.Time  // when it began to
-	art    *artwork
-	tint   ui.Color
-	style  string
-	at     time.Time // when it was painted
-	drift  float64   // the clouds' time, in seconds, which stops on pause
-	speed  float64   // how fast drift goes: 1 playing, 0 paused
-	level  barState
-	last   time.Time
+	canvas   *ui.Canvas
+	before   *ui.Canvas // the song before's, fading out over it
+	fadeAt   time.Time  // when it began to
+	art      *artwork
+	tint     ui.Color
+	style    string
+	at       time.Time // when it was painted
+	drift    float64   // the clouds' time, in seconds, which stops on pause
+	speed    float64   // how fast drift goes: 1 playing, 0 paused
+	level    barState
+	last     time.Time
+	uniforms map[string]any
 }
 
 // backdrop paints the selected backdrop behind Now Playing.
@@ -236,12 +241,18 @@ func (a *app) backdrop(c *ui.Context, art *artwork, tint ui.Color) {
 		scale := p.Scale()
 		cw := max(1, int(math.Ceil(float64(r.W*scale))))
 		ch := max(1, int(math.Ceil(float64(r.H*scale))))
-		if style == backdropFog {
+		switch style {
+		case backdropFog:
 			div := float32(8)
 			if gpu {
 				div = 2
 			}
 			cw, ch = int(r.W/div)+1, int(r.H/div)+1
+		case backdropFlow:
+			if m := max(cw, ch); m > backdropFlowMaxDim {
+				cw = max(1, cw*backdropFlowMaxDim/m)
+				ch = max(1, ch*backdropFlowMaxDim/m)
+			}
 		}
 		bd := &a.backdropCache
 		if bd.style != style {
@@ -274,11 +285,14 @@ func (a *app) backdrop(c *ui.Context, art *artwork, tint ui.Color) {
 			bd.art, bd.tint, bd.at = art, tint, now
 			bd.canvas.Draw(p, func(cp *ui.Painter) {
 				box := ui.Rect{W: float32(cw), H: float32(ch)}
+				if bd.uniforms == nil {
+					bd.uniforms = make(map[string]any, 6)
+				}
 				switch style {
 				case backdropFog:
-					drawFog(cp, box, tint, float32(bd.drift), bd.level.group(0, 6))
+					drawFogInto(cp, box, tint, float32(bd.drift), bd.level.group(0, 6), bd.uniforms)
 				case backdropFlow:
-					drawFlow(cp, box, art, tint, float32(bd.drift))
+					drawFlowInto(cp, box, art, tint, float32(bd.drift), bd.uniforms)
 				default:
 					drawBackdrop(cp, box, art, tint)
 				}
@@ -358,16 +372,24 @@ func drawBackdrop(p *ui.Painter, r ui.Rect, art *artwork, tint ui.Color) {
 
 // drawFlow paints the overlapping cover colors at drift seconds.
 func drawFlow(p *ui.Painter, r ui.Rect, art *artwork, tint ui.Color, drift float32) {
+	drawFlowInto(p, r, art, tint, drift, make(map[string]any, 5))
+}
+
+func drawFlowInto(p *ui.Painter, r ui.Rect, art *artwork, tint ui.Color, drift float32, uniforms map[string]any) {
 	top, foot := backdropColors(tint)
 	var blurred *ui.Bitmap
 	if art != nil {
 		blurred = art.backdrop
 	}
+	clear(uniforms)
+	uniforms["Time"] = drift
+	uniforms["Top"] = top
+	uniforms["Foot"] = foot
+	uniforms["Shade"] = radixInk.Alpha(0.22)
+	uniforms["Base"] = radixGray(true, 2)
 	flowShader().Draw(p, r, shader.Options{
-		Uniforms: map[string]any{
-			"Time": drift, "Top": top, "Foot": foot, "Shade": radixInk.Alpha(0.22), "Base": radixGray(true, 2),
-		},
-		Images: [4]*ui.Bitmap{blurred},
+		Uniforms: uniforms,
+		Images:   [4]*ui.Bitmap{blurred},
 	})
 }
 
@@ -391,10 +413,17 @@ func backdropColors(tint ui.Color) (top, foot ui.Color) {
 
 // drawFog paints the fog of tint in r at drift seconds, lit by bass.
 func drawFog(p *ui.Painter, r ui.Rect, tint ui.Color, drift, bass float32) {
+	drawFogInto(p, r, tint, drift, bass, make(map[string]any, 4))
+}
+
+func drawFogInto(p *ui.Painter, r ui.Rect, tint ui.Color, drift, bass float32, uniforms map[string]any) {
 	deep, fog := fogColors(tint)
-	fogShader().Draw(p, r, shader.Options{Uniforms: map[string]any{
-		"Time": drift, "Bass": min(bass, 1), "Deep": deep, "Fog": fog,
-	}})
+	clear(uniforms)
+	uniforms["Time"] = drift
+	uniforms["Bass"] = min(bass, 1)
+	uniforms["Deep"] = deep
+	uniforms["Fog"] = fog
+	fogShader().Draw(p, r, shader.Options{Uniforms: uniforms})
 }
 
 // fogColors returns the deep shade behind the fog and the fog's own for a
