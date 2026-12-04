@@ -749,7 +749,10 @@ func (c *Cache) schedulePrune(keep string, added int64) {
 	if keep != "" {
 		c.pruneKeep = keep
 	}
-	batch := min(max(c.limit/8, minPruneBatch), maxPruneBatch)
+	var batch int64
+	if c.limit > 0 {
+		batch = min(max(c.limit/8, min(minPruneBatch, max(c.limit/4, 1))), maxPruneBatch)
+	}
 	due := c.pendingBytes >= batch || c.lastPrune.IsZero() || now.Sub(c.lastPrune) >= pruneInterval
 	if !due {
 		c.mu.Unlock()

@@ -259,10 +259,12 @@ func (a *app) postArt(fn func()) {
 		if d := a.taskbarLyrics; d != nil && d.visible && a.settings.TaskbarLyrics {
 			if d.coverWin != nil {
 				invalidateWindow(d.coverWin)
+			} else if d.win != nil && a.settings.showTaskbarLyricsCover() {
+				invalidateWindow(d.win)
 			}
-			if d.controls != nil && (d.controlsOpen || d.controlsClosing) {
-				invalidateWindow(d.controls)
-			}
+		}
+		if d := a.taskbarLyrics; d != nil && d.controls != nil && (d.controlsOpen || d.controlsClosing) {
+			invalidateWindow(d.controls)
 		}
 	})
 }
