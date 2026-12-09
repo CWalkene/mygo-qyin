@@ -1,7 +1,7 @@
 > [!IMPORTANT]
 > **仓库已迁移 / Repository Moved**
 >
-> 本项目已同步上游迁移至Fork仓库：👉 **[https://github.com/CWalkene/Lilt](https://github.com/Amamiya23/Lilt)**
+> 本项目已同步上游迁移至Fork仓库：👉 **[https://github.com/CWalkene/Lilt](https://github.com/CWalkene/Lilt)**
 ---
 # Lilt
 
