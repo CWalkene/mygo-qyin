@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> **仓库已迁移 / Repository Moved**
+>
+> 本项目已同步上游迁移至Fork仓库：👉 **[https://github.com/CWalkene/Lilt](https://github.com/Amamiya23/Lilt)**
+---
 # Lilt
 
 Lilt 是基于 MyGo 云音乐改造的第三方 QQ 音乐客户端，使用 Go 原生界面与播放器，以纯 Go 直接连接 QQ 音乐服务。
